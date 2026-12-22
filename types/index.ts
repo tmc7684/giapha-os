@@ -47,6 +47,7 @@ export interface Person {
   is_deceased: boolean
   is_in_law: boolean
   birth_order: number | null
+  spouse_order?: number | null
   generation: number | null
   other_names: string | null
   /** Where the member is buried; missing on databases not upgraded yet. */
