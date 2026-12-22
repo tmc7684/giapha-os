@@ -17,6 +17,8 @@ interface MemberGeneralFieldsProps {
   onIsInLawChange: (value: boolean) => void
   birthOrder: number | ''
   onBirthOrderChange: (value: number | '') => void
+  spouseOrder: number | ''
+  onSpouseOrderChange: (value: number | '') => void
   generation: number | ''
   onGenerationChange: (value: number | '') => void
   hasGenerationChanged: boolean
@@ -43,6 +45,8 @@ export default function MemberGeneralFields({
   onIsInLawChange,
   birthOrder,
   onBirthOrderChange,
+  spouseOrder,
+  onSpouseOrderChange,
   generation,
   onGenerationChange,
   hasGenerationChanged,
@@ -138,6 +142,28 @@ export default function MemberGeneralFields({
           className='vui-input w-full'
         />
         <p id='member-birth-order-hint' className='vui-hint'>
+          {t('leaveBlank')}
+        </p>
+      </div>
+
+      <div className='vui-field'>
+        <label htmlFor='member-spouse-order' className='vui-label'>
+          Thứ tự vợ/chồng trong hôn nhân
+        </label>
+        <input
+          id='member-spouse-order'
+          type='number'
+          step='1'
+          min='1'
+          placeholder='Ví dụ: 1, 2...'
+          value={spouseOrder}
+          onChange={(e) =>
+            onSpouseOrderChange(e.target.value ? Number(e.target.value) : '')
+          }
+          aria-describedby='member-spouse-order-hint'
+          className='vui-input w-full'
+        />
+        <p id='member-spouse-order-hint' className='vui-hint'>
           {t('leaveBlank')}
         </p>
       </div>
