@@ -387,6 +387,7 @@ export function buildPersonData(
     is_deceased: fields.isDeceased,
     is_in_law: fields.isInLaw,
     birth_order: toNumberOrNull(fields.birthOrder),
+    spouse_order: toNumberOrNull(fields.spouseOrder),
     generation: toNumberOrNull(fields.generation),
     other_names: cleanName(fields.otherNames) || null,
     avatar_url: url,
