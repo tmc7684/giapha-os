@@ -345,6 +345,7 @@ export interface MemberFormFields {
   isDeceased: boolean
   isInLaw: boolean
   birthOrder: number | ''
+  spouseOrder: number | ''
   generation: number | ''
   otherNames: string
   note: string
