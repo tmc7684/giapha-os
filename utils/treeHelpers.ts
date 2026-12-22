@@ -21,7 +21,17 @@ interface SpouseEntry extends SpouseData, SpouseOrderKey {
  * Spouses in a stable order that does not depend on random ids: spouse's
  * birth year (unknown last), then when the marriage was added, then its id.
  */
-export function compareSpouses(a: SpouseOrderKey, b: SpouseOrderKey): number {
+export function compareSpouses(a: SpouseOrderKey & { note?: string | null }, b: SpouseOrderKey & { note?: string | null }): number {
+  // Ưu tiên số thứ tự nếu có ghi chú dạng số (ví dụ: "1", "2")
+  const orderA = parseInt(a.note ?? '', 10)
+  const orderB = parseInt(b.note ?? '', 10)
+  const hasA = !Number.isNaN(orderA)
+  const hasB = !Number.isNaN(orderB)
+  if (hasA && hasB && orderA !== orderB) return orderA - orderB
+  if (hasA && !hasB) return -1
+  if (!hasA && hasB) return 1
+
+  // Mặc định cũ: năm sinh -> ngày tạo -> relId
   const ya = a.person.birth_year ?? Infinity
   const yb = b.person.birth_year ?? Infinity
   if (ya !== yb) return ya < yb ? -1 : 1
