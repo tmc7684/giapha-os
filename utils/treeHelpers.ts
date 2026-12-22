@@ -8,7 +8,10 @@ export interface SpouseData {
 }
 
 export interface SpouseOrderKey {
-  person: { birth_year?: number | null }
+  person: {
+    birth_year?: number | null
+    spouse_order?: number | null
+  }
   createdAt: string
   relId: string
 }
@@ -18,10 +21,18 @@ interface SpouseEntry extends SpouseData, SpouseOrderKey {
 }
 
 /**
- * Spouses in a stable order that does not depend on random ids: spouse's
- * birth year (unknown last), then when the marriage was added, then its id.
+- Spouses in a stable order:
+- 1. spouse_order (1, 2, 3... nếu có nhập trong hồ sơ)
+- 2. birth_year (năm sinh, ai chưa có sẽ xếp sau)
+- 3. createdAt (thời điểm thêm mối quan hệ)
+- 4. relId (mã ID mối quan hệ)
  */
 export function compareSpouses(a: SpouseOrderKey, b: SpouseOrderKey): number {
+  const orderA = a.person.spouse_order ?? Infinity
+  const orderB = b.person.spouse_order ?? Infinity
+  if (orderA !== orderB) return orderA - orderB
+
+  // Mặc định cũ: năm sinh -> ngày tạo -> relId
   const ya = a.person.birth_year ?? Infinity
   const yb = b.person.birth_year ?? Infinity
   if (ya !== yb) return ya < yb ? -1 : 1
@@ -45,9 +56,14 @@ export interface TreeFilterOptions {
   hideFemales: boolean
 }
 
+export interface SpouseBranch {
+  spouse: Person | null
+  children: Person[]
+}
+
 /**
- * Xây dựng danh sách kề (adjacency lists) cho vợ/chồng và con cái từ dữ liệu thô.
- * Giúp tối ưu truy vấn từ O(N) xuống O(1).
+- Xây dựng danh sách kề (adjacency lists) cho vợ/chồng và con cái từ dữ liệu thô.
+- Giúp tối ưu truy vấn từ O(N) xuống O(1).
  */
 export function buildAdjacencyLists(
   relationships: Relationship[],
@@ -92,10 +108,10 @@ export function buildAdjacencyLists(
 }
 
 /**
- * Children shown under a tree node: the person's own children plus the
- * children linked only to one of the given spouses (the spouse is drawn as a
- * card inside the node, so their children would otherwise never be reached).
- * Deduplicated by id; sorted by birth order, then birth year.
+- Children shown under a tree node: the person's own children plus the
+- children linked only to one of the given spouses (the spouse is drawn as a
+- card inside the node, so their children would otherwise never be reached).
+- Deduplicated by id; sorted by birth order, then birth year.
  */
 export function getNodeChildren(
   personId: string,
@@ -125,8 +141,8 @@ export function extendPath(
 }
 
 /**
- * Children that are not already on the path above them. Cyclic data (A child
- * of B and B child of A) would otherwise nest the same people forever.
+- Children that are not already on the path above them. Cyclic data (A child
+- of B and B child of A) would otherwise nest the same people forever.
  */
 export function childrenOffPath(
   children: Person[],
@@ -153,7 +169,8 @@ export function buildNodeChildrenMap(
 }
 
 /**
- * Lấy dữ liệu của một node trong cây (vợ chồng, con cái) đã qua bộ lọc.
+- Lấy dữ liệu của một node trong cây (vợ chồng, con cái) đã qua bộ lọc.
+- Kèm theo danh sách nhánh con tách theo từng vợ/chồng (childrenBySpouse).
  */
 export function getFilteredTreeData(
   personId: string,
@@ -170,6 +187,14 @@ export function getFilteredTreeData(
     hideFemales
   } = filters
 
+  const passesChildFilter = (c: Person) => {
+    if (hideDaughters && c.gender === 'female') return false
+    if (hideSons && c.gender === 'male') return false
+    if (hideMales && c.gender === 'male') return false
+    if (hideFemales && c.gender === 'female') return false
+    return true
+  }
+
   let spousesList = adj.spousesByPersonId.get(personId) || []
   spousesList = spousesList.filter((s) => {
     if (hideDaughtersInLaw && s.person.gender === 'female') return false
@@ -179,19 +204,45 @@ export function getFilteredTreeData(
     return true
   })
 
-  let childrenList = getNodeChildren(personId, adj, spousesList)
-  childrenList = childrenList.filter((c) => {
-    if (hideDaughters && c.gender === 'female') return false
-    if (hideSons && c.gender === 'male') return false
-    if (hideMales && c.gender === 'male') return false
-    if (hideFemales && c.gender === 'female') return false
-    return true
-  })
+  const childrenList = getNodeChildren(personId, adj, spousesList).filter(
+    passesChildFilter
+  )
+
+  // Nhóm con cái theo từng người vợ/chồng (dùng khi có >= 2 vợ/chồng)
+  const childrenBySpouse: SpouseBranch[] = []
+  if (spousesList.length > 1) {
+    const ownChildren = adj.childrenByPersonId.get(personId) || []
+    const ownIds = new Set(ownChildren.map((c) => c.id))
+    const assignedIds = new Set<string>()
+
+    spousesList.forEach((s) => {
+      const spouseChildren = (adj.childrenByPersonId.get(s.person.id) || [])
+        .filter((c) => c.id !== personId && (ownIds.has(c.id) || true))
+        .filter(passesChildFilter)
+      spouseChildren.forEach((c) => assignedIds.add(c.id))
+      if (spouseChildren.length > 0) {
+        childrenBySpouse.push({
+          spouse: s.person,
+          children: spouseChildren.sort(compareBirth)
+        })
+      }
+    })
+
+    // Các con chỉ gắn với người chồng mà chưa gắn với người vợ nào
+    const unassigned = childrenList.filter((c) => !assignedIds.has(c.id))
+    if (unassigned.length > 0) {
+      childrenBySpouse.push({
+        spouse: null,
+        children: unassigned.sort(compareBirth)
+      })
+    }
+  }
 
   return {
     person: personsMap.get(personId)!,
     spouses: spousesList,
-    children: childrenList
+    children: childrenList,
+    childrenBySpouse
   }
 }
 
@@ -221,12 +272,12 @@ export function computeAutoCollapsed(
 }
 
 /**
- * Normalizes each tree level's node heights so rows align. The resize/zoom
- * wiring lives in the component; this is the pure DOM pass.
+- Normalizes each tree level's node heights so rows align. The resize/zoom
+- wiring lives in the component; this is the pure DOM pass.
  *
- * Runs in three passes over all levels (reset every node, measure every node,
- * then write every max) so the browser lays out once per call instead of once
- * per level: reading `offsetHeight` right after a style write forces a reflow.
+- Runs in three passes over all levels (reset every node, measure every node,
+- then write every max) so the browser lays out once per call instead of once
+- per level: reading `offsetHeight` right after a style write forces a reflow.
  */
 export function equalizeNodeHeights(container: HTMLElement) {
   const nodes = container.querySelectorAll('.node-container')
