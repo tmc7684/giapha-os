@@ -99,6 +99,7 @@ export default function MemberForm({
   const [isInLaw, setIsInLaw] = useState<boolean>(init.isInLaw)
 
   const [birthOrder, setBirthOrder] = useState<number | ''>(init.birthOrder)
+  const [spouseOrder, setSpouseOrder] = useState<number | ''>(init.spouseOrder)
   const [generation, setGeneration] = useState<number | ''>(init.generation)
 
   const [updateDescendantGenerations, setUpdateDescendantGenerations] =
@@ -157,6 +158,7 @@ export default function MemberForm({
       burialPlace,
       isInLaw,
       birthOrder,
+      spouseOrder,
       generation,
       note,
       phoneNumber,
@@ -210,6 +212,7 @@ export default function MemberForm({
         isDeceased,
         isInLaw,
         birthOrder,
+        spouseOrder,
         generation,
         otherNames,
         note,
@@ -222,6 +225,7 @@ export default function MemberForm({
       isDeceased,
       isInLaw,
       birthOrder,
+      spouseOrder,
       generation,
       otherNames,
       note,
@@ -272,6 +276,8 @@ export default function MemberForm({
             onIsInLawChange={setIsInLaw}
             birthOrder={birthOrder}
             onBirthOrderChange={setBirthOrder}
+            spouseOrder={spouseOrder}
+            onSpouseOrderChange={setSpouseOrder}
             generation={generation}
             onGenerationChange={setGeneration}
             hasGenerationChanged={generationChanged}
